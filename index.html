@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>給与計算（日額表・甲）</title>
+<style>
+  :root {
+    --bg: #eef1f4; --paper: #ffffff; --ink: #17212b; --sub: #5b6875; --line: #d5dbe1;
+    --accent: #0d6b6b; --accent-ink: #ffffff; --minus: #a3362b; --field: #f6f8fa;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10161c; --paper: #1a222b; --ink: #e8edf2; --sub: #93a0ad;
+      --line: #2e3a46; --accent: #4fc3c3; --accent-ink: #062a2a; --minus: #ff8f84; --field: #141b22;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10161c; --paper: #1a222b; --ink: #e8edf2; --sub: #93a0ad;
+    --line: #2e3a46; --accent: #4fc3c3; --accent-ink: #062a2a; --minus: #ff8f84; --field: #141b22;
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.6; font-variant-numeric: tabular-nums;
+  }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 20px; margin: 4px 0 16px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+  label, .lbl { display: block; font-size: 14px; color: var(--sub); margin-bottom: 6px; }
+  .row { display: flex; gap: 10px; align-items: flex-end; }
+  .row > div { flex: 1; min-width: 0; }
+  .field { margin-bottom: 14px; }
+  .unit-wrap { position: relative; }
+  .unit-wrap input { padding-right: 38px; }
+  .unit-wrap span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--sub); font-size: 14px; pointer-events: none; }
+  input[type=number], input[type=date], input[type=month], input[type=time], select {
+    width: 100%; font: inherit; font-size: 18px; color: var(--ink);
+    background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px;
+  }
+  input[type=number] { text-align: right; }
+  input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  button { font: inherit; cursor: pointer; }
+  .primary { width: 100%; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 12px; font-size: 17px; font-weight: 600; }
+  .primary:disabled { opacity: .45; cursor: not-allowed; }
+  .ghost { background: transparent; color: var(--sub); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; font-size: 14px; }
+  .ghost.danger { color: var(--minus); }
+  dl { margin: 0; }
+  .line { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 15px; }
+  .line dt { color: var(--sub); }
+  .line dd { margin: 0; text-align: right; }
+  .line.minus dd { color: var(--minus); }
+  .line.sum { font-weight: 600; border-bottom: 1px solid var(--line); }
+  .line.sum dt { color: var(--ink); }
+  .net { display: flex; justify-content: space-between; align-items: baseline; padding-top: 10px; }
+  .net .name { font-weight: 600; font-size: 15px; }
+  .net .val { font-size: 30px; font-weight: 700; color: var(--accent); }
+  .preview { margin: 14px 0; padding-top: 4px; border-top: 4px solid var(--accent); }
+  .msg { color: var(--minus); font-size: 15px; margin: 12px 0; }
+  .month-head { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .month-head input { flex: 1; }
+  .total { border-top: 4px solid var(--accent); padding-top: 8px; margin-bottom: 12px; }
+  .entry { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; background: var(--field); }
+  .entry > summary { list-style: none; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; cursor: pointer; }
+  .entry > summary::-webkit-details-marker { display: none; }
+  .entry .d { font-weight: 600; }
+  .entry .n { font-weight: 700; color: var(--accent); text-align: right; font-size: 18px; }
+  .entry .s { grid-column: 1 / -1; font-size: 13px; color: var(--sub); }
+  .entry .body { padding: 0 12px 12px; }
+  .entry .acts { display: flex; justify-content: flex-end; margin-top: 10px; }
+  .empty { color: var(--sub); font-size: 15px; margin: 4px 0 0; }
+  .note { font-size: 13px; color: var(--sub); margin: 10px 2px 0; }
+  details.settings summary { cursor: pointer; font-size: 14px; color: var(--sub); }
+  details.settings[open] summary { margin-bottom: 14px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>給与計算（日額表・甲）</h1>
+
+  <section class="card" aria-label="1日分を追加">
+    <h2>1日分を追加</h2>
+    <div class="field">
+      <label for="date">日付</label>
+      <input id="date" type="date">
+    </div>
+    <div class="field">
+      <div class="row">
+        <div><label for="st">開始時刻</label><input id="st" type="time" value="07:15"></div>
+        <div><label for="en">終了時刻</label><input id="en" type="time" value="16:15"></div>
+      </div>
+    </div>
+    <div class="preview" id="preview" aria-live="polite"></div>
+    <button class="primary" id="add" type="button">この日を追加</button>
+  </section>
+
+  <section class="card" aria-label="月の集計">
+    <div class="month-head">
+      <input id="month" type="month" aria-label="表示する月">
+    </div>
+    <div id="total"></div>
+    <div id="list"></div>
+    <div style="margin-top:10px;text-align:right"><button class="ghost danger" id="clear" type="button" hidden>この月をすべて削除</button></div>
+  </section>
+
+  <section class="card">
+    <details class="settings">
+      <summary>金額・扶養親族の設定</summary>
+      <div class="field">
+        <label for="dep">扶養親族等の数（甲欄）</label>
+        <select id="dep"></select>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="rate">時給</label><input id="rate" type="number" inputmode="numeric" min="0" value="1600"></div>
+        <div class="field"><label for="otRate">8時間超の時給</label><input id="otRate" type="number" inputmode="numeric" min="0" value="2000"></div>
+        <div class="field"><label for="nightRate">深夜手当（時給）</label><input id="nightRate" type="number" inputmode="numeric" min="0" value="800"></div>
+        <div class="field"><label for="meal">食事（1回）</label><input id="meal" type="number" inputmode="numeric" min="0" value="350"></div>
+        <div class="field"><label for="fare">交通費（1日）</label><input id="fare" type="number" inputmode="numeric" min="0" value="1000"></div>
+      </div>
+    </details>
+  </section>
+
+  <p class="note">令和8年分 源泉徴収税額表（日額表・甲欄）で1日ごとに計算して合計しています。22時以降の分は開始・終了時刻から自動で計算（終了が開始より前なら翌日扱い）。休憩は勤務時間で判定、食事回数と8時間超は実働時間で判定。残業・深夜は15分未満切り捨て、円未満も切り捨てです。社会保険料は0円として扱います。</p>
+</main>
+
+<script>
+(function () {
+  /* ---------- 日額表 甲欄 ---------- */
+  // 3,500円以上24,000円未満・100円刻み。各行は扶養親族等0人から順に並べ、末尾の0は省略。
+  var KOU = [
+    [5],[10],[15],[20],[25],[30],[35],[40],[45],[50],
+    [55,5],[60,10],[65,15],[70,20],[75,25],[80,30],[85,35],[90,40],[95,40],[100,45],
+    [100,50],[105,55],[110,55,5],[115,60,5],[115,65,10],[120,65,15],[125,70,15],[125,75,20],[130,75,25],[135,80,30],
+    [135,85,30],[140,90,35],[150,90,40],[155,95,40],[155,100,45],[160,100,50],[165,105,50],[165,110,55,5],[170,110,60,5],[175,115,65,10],
+    [175,120,65,15],[180,125,70,15],[185,125,75,20],[190,130,75,25],[190,135,80,30],
+    [195,135,85,30],[200,140,85,35],[200,150,90,40],[205,150,95,40],[210,155,100,45],
+    [210,160,100,50],[215,165,105,50],[220,165,110,55,5],[225,170,110,60,5],[225,175,115,65,10],
+    [230,175,120,65,15],[235,180,120,70,15],[235,185,125,75,20],[240,185,130,75,25],[245,190,135,80,25],
+    [245,195,135,85,30],[250,200,140,85,35],[255,200,150,90,40],[260,205,150,95,40],[260,210,155,100,45],
+    [265,210,160,100,50],[270,215,165,105,55],[275,220,165,110,55,5],[280,225,170,115,60,10],[285,230,175,115,65,10],
+    [295,230,180,120,70,15],[300,235,185,125,75,20],[310,240,185,130,75,25],[320,245,190,135,80,30],[325,250,195,135,85,30],
+    [335,250,200,140,90,35],[340,255,205,150,95,40],[350,260,205,155,95,45],[360,265,210,160,100,50],[365,270,215,160,105,50],
+    [375,270,220,165,110,55,5],[380,275,225,170,115,60,5],[395,285,225,175,115,65,10],[405,290,230,180,120,70,15],[410,300,235,180,125,70,20],
+    [420,310,240,185,130,75,25],[425,315,245,190,135,80,25],[435,325,245,195,135,85,30],[445,330,250,200,140,90,35],[450,340,255,200,150,90,40],
+    [460,350,260,205,155,95,45],[465,355,265,210,160,100,45],[475,365,265,215,160,105,50],[485,370,270,220,165,110,55],[490,380,275,220,170,110,60,5],
+    [500,395,285,225,175,115,65,10],[505,400,290,230,180,120,65,15],[515,410,300,235,180,125,70,20],[525,415,305,240,185,130,75,20],[530,425,315,240,190,130,80,25],
+    [540,435,325,245,195,135,85,30],[545,440,330,250,200,140,85,35],[555,450,340,255,200,150,90,40],[565,455,345,260,205,155,95,40],[570,465,355,260,210,155,100,45],
+    [580,475,365,265,215,160,105,50],[585,480,370,270,220,165,105,55],[595,490,380,275,220,170,110,60],[605,495,385,280,225,175,115,60],[610,505,400,290,230,175,120,65],
+    [620,515,410,295,235,180,125,70],[625,520,415,305,240,185,125,75],[640,530,425,315,240,190,130,80],[650,535,430,320,245,195,135,80],[655,545,440,330,250,195,140,85],
+    [670,555,450,335,255,200,150,90],[685,560,455,345,260,205,150,95],[700,570,465,355,260,210,155,100],[715,575,470,360,265,215,160,100],[730,585,480,370,270,215,165,105],
+    [750,595,490,375,275,220,170,110],[765,600,495,385,280,225,170,115],[780,610,505,400,290,230,175,120],[795,615,510,405,295,235,180,120],[810,625,520,415,305,235,185,125],
+    [830,640,530,420,310,240,190,130],[845,645,535,430,320,245,190,135],[860,655,545,440,330,250,195,140],[880,665,550,445,335,255,200,140],[895,680,560,455,345,255,205,150],
+    [915,695,570,460,350,260,210,155],[930,710,575,470,360,265,210,160],[945,730,585,480,370,270,215,165],[960,745,590,485,375,275,220,165],[975,760,600,495,385,280,225,170],
+    [995,775,610,500,395,285,230,175],[1010,790,615,510,405,295,230,180],[1025,810,625,520,415,300,235,185],[1040,825,635,525,420,310,240,185],[1055,840,645,535,430,320,245,190],
+    [1075,855,655,540,435,325,250,195],[1090,870,660,550,445,335,250,200],[1105,895,675,560,455,340,255,205],[1125,910,695,565,460,350,260,205],[1140,925,710,575,470,360,265,210],
+    [1160,940,725,580,475,365,270,215],[1175,955,740,590,485,375,270,220],[1190,975,755,600,495,380,275,225],[1205,990,775,605,500,395,285,225],[1225,1010,790,615,510,405,295,230],
+    [1240,1025,810,625,520,415,305,235],[1260,1045,830,640,530,420,310,240],[1280,1060,845,645,535,430,320,245],[1295,1080,865,655,545,440,330,250],[1315,1100,885,670,555,450,340,255],
+    [1330,1115,905,690,565,460,350,260],[1350,1140,925,705,575,465,355,265],[1375,1155,940,725,580,475,365,270],[1390,1175,960,740,590,485,375,270],[1410,1195,975,760,600,495,385,280],
+    [1425,1210,995,780,610,505,400,285],[1445,1230,1015,795,620,510,405,295],[1465,1245,1030,815,625,520,415,305],[1480,1265,1050,830,640,530,425,315],[1500,1285,1065,850,650,540,435,325],
+    [1515,1300,1085,870,660,550,445,330],[1535,1320,1105,890,675,555,450,340],[1555,1335,1125,910,695,565,460,350],[1570,1355,1145,925,710,575,470,360],[1590,1380,1160,945,730,585,480,370],
+    [1610,1395,1180,965,745,595,490,375],[1630,1415,1200,980,765,600,495,385],[1650,1430,1215,1000,785,610,505,400],[1665,1450,1235,1015,800,620,515,410],[1685,1470,1250,1035,820,635,525,420],
+    [1700,1485,1270,1055,835,645,535,425],[1720,1505,1290,1070,855,650,540,435],[1740,1520,1305,1090,880,660,550,445],[1755,1540,1325,1105,895,680,560,455],[1775,1560,1340,1130,915,700,570,465],
+    [1790,1575,1365,1150,930,715,580,470],[1810,1595,1385,1165,950,735,585,480],[1830,1615,1400,1185,970,750,595,490],[1850,1635,1420,1200,985,770,605,500],[1870,1655,1435,1220,1005,790,615,510],
+    [1885,1670,1455,1240,1020,805,625,515],[1905,1690,1475,1255,1040,825,635,525],[1925,1705,1490,1275,1060,840,645,535],[1940,1725,1510,1290,1075,860,655,545],[1960,1745,1525,1310,1095,885,665,555],
+    [1975,1760,1545,1330,1110,900,685,560],[1995,1780,1565,1345,1135,920,705,570],[2015,1795,1580,1370,1155,935,720,580],[2030,1815,1600,1385,1170,955,740,590],[2050,1835,1620,1405,1190,975,755,600],
+    [2065,1855,1640,1425,1205,990,775,605],[2085,1875,1660,1440,1225,1010,795,615],[2110,1890,1675,1460,1245,1025,810,625],[2125,1910,1695,1475,1260,1045,830,640],[2145,1930,1710,1495,1280,1065,845,650],
+    [2160,1945,1730,1515,1295,1080,865,655],[2180,1965,1750,1530,1315,1100,890,670],[2200,1985,1770,1550,1335,1125,910,690],[2220,2005,1790,1570,1355,1145,930,710],[2240,2025,1810,1590,1380,1165,950,730]
+  ];
+  // 24,000円以上：[下限, 上限, 下限時点の税額(0〜7人), 超過分にかける率]
+  var BANDS = [
+    [24000, 26500, [2250,2035,1820,1600,1390,1175,960,740], 0.2042],
+    [26500, 32500, [2760,2545,2330,2115,1900,1685,1470,1250], 0.23483],
+    [32500, 57500, [4170,3955,3740,3525,3310,3095,2880,2660], 0.33693],
+    [57500, 71000, [12595,12380,12165,11950,11735,11520,11305,11085], 0.4084],
+    [71000, 72500, [18225,18010,17795,17575,17360,17145,16935,16715], 0.4084],
+    [72500, 73500, [19020,18805,18590,18370,18160,17945,17730,17510], 0.4084],
+    [73500, 75000, [19615,19400,19185,18965,18750,18535,18320,18100], 0.4084],
+    [75000, 116500, [20410,20195,19980,19760,19545,19330,19120,18900], 0.4084],
+    [116500, Infinity, [37360,37145,36930,36710,36495,36280,36070,35850], 0.45945]
+  ];
+
+  function kouTax(x, dep) {
+    x = Math.floor(x);
+    if (x < 3500) return 0;
+    if (x < 24000) return KOU[Math.floor((x - 3500) / 100)][dep] || 0;
+    for (var i = 0; i < BANDS.length; i++) {
+      var b = BANDS[i];
+      if (x < b[1]) return Math.floor(b[2][dep] + (x - b[0]) * b[3]);
+    }
+    return 0;
+  }
+
+  /* ---------- 日の計算 ---------- */
+  function breakMin(L) {
+    if (L < 120) return 0;
+    if (L < 180) return 10;
+    if (L < 200) return 20;
+    if (L < 270) return 40;
+    if (L < 400) return 50;   // 4:30〜6:20 と 6:20〜6:40 はどちらも50分
+    return 60;
+  }
+  var floor15 = function (m) { return Math.floor(m / 15) * 15; };
+
+  function toMin(t) { if (!t) return null; var p = t.split(":"); return +p[0] * 60 + +p[1]; }
+  // 開始・終了時刻から、勤務時間(L)と22時を超えた分(N)を分で返す。終了が開始より前なら翌日扱い。
+  function span(e) {
+    if (!e.st) return { L: (e.wh || 0) * 60 + (e.wm || 0), N: (e.nh || 0) * 60 + (e.nm || 0) }; // 旧形式のデータ
+    var s = toMin(e.st), en = toMin(e.en);
+    if (s === null || en === null) return null;
+    if (en < s) en += 1440;
+    return { L: en - s, N: Math.max(0, en - Math.max(s, 1320)) };
+  }
+
+  function calcDay(e, s) {
+    var t = span(e);
+    if (!t) return { err: "開始時刻と終了時刻を入力してください。" };
+    var L = t.L, N = t.N;
+    if (L <= 0) return { err: "開始時刻と終了時刻が同じです。勤務時間を確認してください。" };
+    var brk = breakMin(L);
+    var real = L - brk;
+    var regMin = Math.min(real, 480);
+    var otMin = floor15(Math.max(0, real - 480));
+    var nMin = floor15(N);
+    var base = Math.floor(s.rate * regMin / 60);
+    var ot = Math.floor(s.otRate * otMin / 60);
+    var night = Math.floor(s.nightRate * nMin / 60);
+    var meals = real >= 480 ? 2 : (real >= 240 ? 1 : 0);
+    var mealAmt = meals * s.meal;
+    var gross = base + ot + night + mealAmt + s.fare;
+    var tax = kouTax(gross, s.dep);
+    return { L: L, brk: brk, real: real, otMin: otMin, nMin: nMin, base: base, ot: ot, night: night,
+      meals: meals, mealAmt: mealAmt, fare: s.fare, gross: gross, tax: tax, net: gross - tax - mealAmt };
+  }
+
+  /* ---------- 状態 ---------- */
+  var KEY = "kyuyo-kou-v1";
+  var state = { entries: [], settings: { dep: 0, rate: 1600, otRate: 2000, nightRate: 800, meal: 350, fare: 1000 } };
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var d = JSON.parse(raw);
+        if (d && Array.isArray(d.entries)) state.entries = d.entries;
+        if (d && d.settings) Object.keys(state.settings).forEach(function (k) {
+          if (typeof d.settings[k] === "number") state.settings[k] = d.settings[k];
+        });
+      }
+    } catch (err) { /* 保存データなしとして続行 */ }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (err) { /* 保存できなくても計算は続行 */ } }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var yen = function (n) { return n.toLocaleString("ja-JP") + "円"; };
+  var hm = function (m) { return Math.floor(m / 60) + "時間" + ("0" + (m % 60)).slice(-2) + "分"; };
+  var num = function (id) { var v = parseInt($(id).value, 10); return isNaN(v) || v < 0 ? 0 : v; };
+  var WD = ["日", "月", "火", "水", "木", "金", "土"];
+  function fmtDate(s) {
+    var p = s.split("-"); var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return (+p[1]) + "/" + (+p[2]) + "（" + WD[d.getDay()] + "）";
+  }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+
+  function breakdown(r) {
+    return '<dl>' +
+      '<div class="line"><dt>休憩（自動）</dt><dd>' + r.brk + '分</dd></div>' +
+      '<div class="line"><dt>実働時間</dt><dd>' + hm(r.real) + '</dd></div>' +
+      '<div class="line"><dt>時給分（8時間まで）</dt><dd>' + yen(r.base) + '</dd></div>' +
+      '<div class="line"><dt>8時間超（' + hm(r.otMin) + '）</dt><dd>' + yen(r.ot) + '</dd></div>' +
+      '<div class="line"><dt>深夜手当（' + hm(r.nMin) + '）</dt><dd>' + yen(r.night) + '</dd></div>' +
+      '<div class="line"><dt>食事（' + r.meals + '回）</dt><dd>' + yen(r.mealAmt) + '</dd></div>' +
+      '<div class="line"><dt>交通費</dt><dd>' + yen(r.fare) + '</dd></div>' +
+      '<div class="line sum"><dt>合計（税額表を引く金額）</dt><dd>' + yen(r.gross) + '</dd></div>' +
+      '<div class="line minus"><dt>所得税（日額表・甲）</dt><dd>−' + yen(r.tax) + '</dd></div>' +
+      '<div class="line minus"><dt>食事手当控除</dt><dd>−' + yen(r.mealAmt) + '</dd></div>' +
+      '</dl>';
+  }
+
+  function readForm() { return { st: $("st").value, en: $("en").value }; }
+
+  function renderPreview() {
+    var r = calcDay(readForm(), state.settings);
+    var box = $("preview");
+    if (r.err) { box.innerHTML = '<p class="msg">' + r.err + '</p>'; $("add").disabled = true; return; }
+    $("add").disabled = !$("date").value;
+    box.innerHTML = breakdown(r) +
+      '<div class="net"><span class="name">この日の差引支給額</span><span class="val">' + yen(r.net) + '</span></div>';
+  }
+
+  function renderMonth() {
+    var ym = $("month").value;
+    var list = state.entries.filter(function (e) { return e.date.slice(0, 7) === ym; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; });
+    var t = { days: 0, real: 0, gross: 0, tax: 0, meal: 0, net: 0 };
+    var html = "";
+    list.forEach(function (e) {
+      var r = calcDay(e, state.settings);
+      if (r.err) return;
+      t.days++; t.real += r.real; t.gross += r.gross; t.tax += r.tax; t.meal += r.mealAmt; t.net += r.net;
+      html += '<details class="entry"><summary>' +
+        '<span class="d">' + fmtDate(e.date) + '</span><span class="n">' + yen(r.net) + '</span>' +
+        '<span class="s">' + (e.st ? e.st + '〜' + e.en + '　' : '') + '実働' + hm(r.real) + '　税' + yen(r.tax) + '</span></summary>' +
+        '<div class="body">' + breakdown(r) +
+        '<div class="acts"><button class="ghost danger" type="button" data-del="' + e.id + '">この日を削除</button></div></div></details>';
+    });
+    $("list").innerHTML = html || '<p class="empty">この月はまだ追加されていません。上のフォームから1日ずつ追加してください。</p>';
+    $("clear").hidden = list.length === 0;
+    $("clear").textContent = "この月をすべて削除";
+    $("clear").dataset.armed = "";
+    $("total").innerHTML = '<div class="total"><dl>' +
+      '<div class="line"><dt>勤務日数</dt><dd>' + t.days + '日</dd></div>' +
+      '<div class="line"><dt>実働合計</dt><dd>' + hm(t.real) + '</dd></div>' +
+      '<div class="line"><dt>合計額（税引前）</dt><dd>' + yen(t.gross) + '</dd></div>' +
+      '<div class="line minus"><dt>所得税 合計</dt><dd>−' + yen(t.tax) + '</dd></div>' +
+      '<div class="line minus"><dt>食事手当控除 合計</dt><dd>−' + yen(t.meal) + '</dd></div></dl>' +
+      '<div class="net"><span class="name">差引支給額 合計</span><span class="val">' + yen(t.net) + '</span></div></div>';
+  }
+
+  function renderAll() { renderPreview(); renderMonth(); }
+
+  /* ---------- イベント ---------- */
+  $("add").addEventListener("click", function () {
+    var f = readForm();
+    if (calcDay(f, state.settings).err || !$("date").value) return;
+    state.entries.push({ id: Date.now(), date: $("date").value, st: f.st, en: f.en });
+    save();
+    $("month").value = $("date").value.slice(0, 7);
+    renderMonth();
+  });
+  $("list").addEventListener("click", function (ev) {
+    var id = ev.target && ev.target.getAttribute("data-del");
+    if (!id) return;
+    state.entries = state.entries.filter(function (e) { return String(e.id) !== id; });
+    save(); renderMonth();
+  });
+  $("clear").addEventListener("click", function () {
+    var b = $("clear");
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "もう一度押すと削除します"; return; }
+    var ym = $("month").value;
+    state.entries = state.entries.filter(function (e) { return e.date.slice(0, 7) !== ym; });
+    save(); renderMonth();
+  });
+  $("month").addEventListener("input", renderMonth);
+  $("date").addEventListener("input", function () { if ($("date").value) $("month").value = $("date").value.slice(0, 7); renderAll(); });
+  ["st", "en"].forEach(function (id) { $(id).addEventListener("input", renderPreview); });
+
+  var depSel = $("dep");
+  for (var i = 0; i <= 7; i++) { var o = document.createElement("option"); o.value = i; o.textContent = i + "人"; depSel.appendChild(o); }
+  ["dep", "rate", "otRate", "nightRate", "meal", "fare"].forEach(function (k) {
+    $(k).addEventListener("input", function () { state.settings[k] = num(k); save(); renderAll(); });
+  });
+
+  load();
+  Object.keys(state.settings).forEach(function (k) { $(k).value = state.settings[k]; });
+  $("date").value = todayStr();
+  $("month").value = todayStr().slice(0, 7);
+  renderAll();
+})();
+</script>
+</body>
+</html>
